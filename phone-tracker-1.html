@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Ekran Süresi Takip</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --surface2: #1c1c28;
+    --border: #2a2a3d;
+    --accent: #7c6af7;
+    --accent2: #f76a8a;
+    --accent3: #6af7c8;
+    --text: #e8e8f0;
+    --muted: #6b6b85;
+    --warn: #f7b26a;
+    --danger: #f76a6a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* GRID BACKGROUND */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,106,247,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,247,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 20px 16px 100px;
+  }
+
+  /* HEADER */
+  header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 28px;
+    padding-top: 8px;
+  }
+
+  .header-title h1 {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+  }
+
+  .header-title span {
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    display: block;
+    margin-top: 4px;
+  }
+
+  .date-badge {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: right;
+    line-height: 1.5;
+  }
+
+  /* BIG TIMER */
+  .timer-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px 24px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .timer-section::after {
+    content: '';
+    position: absolute;
+    top: -40px;
+    right: -40px;
+    width: 160px;
+    height: 160px;
+    background: radial-gradient(circle, rgba(124,106,247,0.12) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .timer-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 10px;
+  }
+
+  .timer-display {
+    font-family: 'Space Mono', monospace;
+    font-size: 56px;
+    font-weight: 700;
+    letter-spacing: -2px;
+    color: var(--text);
+    line-height: 1;
+    margin-bottom: 8px;
+    transition: color 0.3s;
+  }
+
+  .timer-display.active { color: var(--accent3); }
+  .timer-display.warn   { color: var(--warn); }
+  .timer-display.danger { color: var(--danger); }
+
+  .session-indicator {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .dot.active {
+    background: var(--accent3);
+    box-shadow: 0 0 8px var(--accent3);
+    animation: pulse 1.4s infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.6; transform: scale(1.3); }
+  }
+
+  .session-text {
+    font-size: 13px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+  .session-text.active { color: var(--accent3); }
+
+  /* MAIN BUTTON */
+  .main-btn {
+    width: 100%;
+    padding: 18px;
+    border: none;
+    border-radius: 14px;
+    font-family: 'Syne', sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .main-btn.start {
+    background: linear-gradient(135deg, var(--accent), #9b6af7);
+    color: white;
+  }
+
+  .main-btn.stop {
+    background: linear-gradient(135deg, var(--accent2), #f76a6a);
+    color: white;
+  }
+
+  .main-btn:active { transform: scale(0.97); }
+
+  /* STATS ROW */
+  .stats-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+  }
+
+  .stat-card .slabel {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+
+  .stat-card .sval {
+    font-family: 'Space Mono', monospace;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .stat-card .sunit {
+    font-size: 12px;
+    color: var(--muted);
+    margin-left: 3px;
+  }
+
+  /* PROGRESS BAR */
+  .goal-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+
+  .goal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  .goal-header span {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .goal-header .goal-edit {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    cursor: pointer;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  .progress-track {
+    height: 8px;
+    background: var(--surface2);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.5s ease, background 0.5s ease;
+    background: var(--accent);
+  }
+
+  .progress-fill.warn   { background: var(--warn); }
+  .progress-fill.danger { background: var(--danger); }
+
+  .goal-meta {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* ALERT BANNER */
+  .alert-banner {
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    font-weight: 600;
+    display: none;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .alert-banner.show { display: flex; }
+  .alert-banner.warn { background: rgba(247,178,106,0.12); border: 1px solid rgba(247,178,106,0.3); color: var(--warn); }
+  .alert-banner.danger { background: rgba(247,106,106,0.12); border: 1px solid rgba(247,106,106,0.3); color: var(--danger); }
+
+  /* HOURLY CHART */
+  .chart-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+
+  .section-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 16px;
+  }
+
+  .hourly-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 70px;
+    position: relative;
+  }
+
+  .hour-bar-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    height: 100%;
+    justify-content: flex-end;
+    cursor: pointer;
+    position: relative;
+  }
+
+  .hour-bar {
+    width: 100%;
+    min-height: 2px;
+    border-radius: 3px 3px 0 0;
+    background: var(--border);
+    transition: height 0.4s ease, background 0.3s;
+  }
+
+  .hour-bar.has-data { background: var(--accent); opacity: 0.7; }
+  .hour-bar.has-data:hover { opacity: 1; background: var(--accent3); }
+
+  .hour-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 8px;
+    color: var(--muted);
+  }
+
+  /* TOOLTIP */
+  .tooltip {
+    position: absolute;
+    bottom: 80px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 10;
+    display: none;
+    transform: translateX(-50%);
+  }
+
+  /* SESSIONS LIST */
+  .sessions-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+
+  .session-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .session-item:last-child { border-bottom: none; }
+
+  .session-time {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .session-dur {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent3);
+  }
+
+  .session-del {
+    background: none;
+    border: none;
+    color: var(--border);
+    cursor: pointer;
+    font-size: 16px;
+    padding: 4px 8px;
+    transition: color 0.2s;
+  }
+
+  .session-del:hover { color: var(--danger); }
+
+  /* GOAL MODAL */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .modal-overlay.show { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px 24px 0 0;
+    padding: 28px 24px 40px;
+    width: 100%;
+    max-width: 480px;
+  }
+
+  .modal h3 { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+
+  .modal-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .modal-opt {
+    padding: 14px;
+    background: var(--surface2);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+  }
+
+  .modal-opt:hover, .modal-opt.selected {
+    border-color: var(--accent);
+    background: rgba(124,106,247,0.1);
+    color: var(--accent);
+  }
+
+  .modal-close {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: none;
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 6px;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 10px;
+    border: none;
+    border-radius: 10px;
+    background: none;
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .tab.active {
+    background: var(--surface2);
+    color: var(--text);
+  }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* HISTORY */
+  .history-day {
+    margin-bottom: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .history-day-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 16px;
+    cursor: pointer;
+  }
+
+  .history-day-header span:first-child {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .history-day-header .hday-total {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--accent3);
+  }
+
+  .history-sessions {
+    display: none;
+    padding: 0 16px 12px;
+  }
+
+  .history-sessions.open { display: block; }
+
+  /* EMPTY STATE */
+  .empty-state {
+    text-align: center;
+    padding: 32px 16px;
+    color: var(--muted);
+    font-size: 13px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .empty-state .big { font-size: 36px; margin-bottom: 12px; }
+
+  /* NAV */
+  nav {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 480px;
+    background: rgba(10,10,15,0.92);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border);
+    display: flex;
+    z-index: 50;
+  }
+
+  .nav-btn {
+    flex: 1;
+    padding: 14px 8px 18px;
+    border: none;
+    background: none;
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    transition: color 0.2s;
+  }
+
+  .nav-btn.active { color: var(--accent); }
+  .nav-btn svg { width: 22px; height: 22px; }
+
+  /* Notification badge */
+  .notif {
+    position: absolute;
+    top: 8px;
+    right: 50%;
+    transform: translateX(8px);
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--danger);
+    display: none;
+  }
+  .notif.show { display: block; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="header-title">
+      <h1>Ekran<br>Takibi</h1>
+      <span id="headerDate">yükleniyor...</span>
+    </div>
+    <div class="date-badge" id="clockBadge">--:--<br>--/--/----</div>
+  </header>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('today')">Bugün</button>
+    <button class="tab" onclick="switchTab('history')">Geçmiş</button>
+    <button class="tab" onclick="switchTab('settings')">Ayarlar</button>
+  </div>
+
+  <!-- TODAY TAB -->
+  <div class="tab-content active" id="tab-today">
+
+    <!-- ALERT BANNER -->
+    <div class="alert-banner" id="alertBanner">
+      <span id="alertIcon">⚠️</span>
+      <span id="alertText">Günlük hedefe yaklaştın!</span>
+    </div>
+
+    <!-- TIMER CARD -->
+    <div class="timer-section">
+      <div class="timer-label">TOPLAM BUGÜN</div>
+      <div class="timer-display" id="totalDisplay">00:00</div>
+      <div class="session-indicator">
+        <div class="dot" id="statusDot"></div>
+        <div class="session-text" id="statusText">Aktif oturum yok</div>
+      </div>
+
+      <div class="timer-label" style="margin-bottom:6px;">MEVCUT OTURUM</div>
+      <div style="font-family:'Space Mono',monospace;font-size:24px;font-weight:700;color:var(--muted);margin-bottom:20px;" id="currentDisplay">--:--</div>
+
+      <button class="main-btn start" id="mainBtn" onclick="toggleSession()">
+        📱 Kullanmaya Başladım
+      </button>
+    </div>
+
+    <!-- STATS -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="slabel">Oturum Sayısı</div>
+        <div class="sval"><span id="sessionCount">0</span><span class="sunit">kez</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="slabel">En Uzun</div>
+        <div class="sval"><span id="longestSession">0</span><span class="sunit">dk</span></div>
+      </div>
+    </div>
+
+    <!-- GOAL PROGRESS -->
+    <div class="goal-section">
+      <div class="goal-header">
+        <span>Günlük Hedef</span>
+        <button class="goal-edit" onclick="openGoalModal()">DÜZENLE</button>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill" style="width:0%"></div>
+      </div>
+      <div class="goal-meta">
+        <span id="progressText">0 dk / <span id="goalMins">120</span> dk</span>
+        <span id="progressPct">0%</span>
+      </div>
+    </div>
+
+    <!-- HOURLY CHART -->
+    <div class="chart-section">
+      <div class="section-title">Saat Bazlı Dağılım</div>
+      <div class="hourly-chart" id="hourlyChart">
+        <div class="tooltip" id="chartTooltip"></div>
+      </div>
+    </div>
+
+    <!-- TODAY SESSIONS -->
+    <div class="sessions-section">
+      <div class="section-title">Bugünkü Oturumlar</div>
+      <div id="sessionsList"></div>
+    </div>
+
+  </div><!-- end tab-today -->
+
+  <!-- HISTORY TAB -->
+  <div class="tab-content" id="tab-history">
+    <div id="historyList"></div>
+  </div>
+
+  <!-- SETTINGS TAB -->
+  <div class="tab-content" id="tab-settings">
+    <div class="sessions-section">
+      <div class="section-title">Günlük Hedef</div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:16px;">Şu anki hedef: <strong id="settingGoalDisplay">2 saat</strong></p>
+
+      <div class="modal-options" style="margin-bottom:0">
+        <button class="modal-opt" onclick="setGoal(60)">1 saat</button>
+        <button class="modal-opt" onclick="setGoal(90)">1.5 saat</button>
+        <button class="modal-opt" onclick="setGoal(120)">2 saat</button>
+        <button class="modal-opt" onclick="setGoal(180)">3 saat</button>
+      </div>
+    </div>
+
+    <div class="sessions-section" style="margin-top:12px;">
+      <div class="section-title">Uyarılar</div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+
+        <label style="display:flex;justify-content:space-between;align-items:center;font-size:14px;cursor:pointer;">
+          <span>%75 dolduğunda uyar</span>
+          <input type="checkbox" id="warn75" onchange="saveSettings()" style="width:18px;height:18px;accent-color:var(--accent)">
+        </label>
+        <label style="display:flex;justify-content:space-between;align-items:center;font-size:14px;cursor:pointer;">
+          <span>Hedef aşıldığında uyar</span>
+          <input type="checkbox" id="warn100" onchange="saveSettings()" style="width:18px;height:18px;accent-color:var(--accent)">
+        </label>
+
+      </div>
+    </div>
+
+    <div class="sessions-section" style="margin-top:12px;">
+      <div class="section-title">Veri</div>
+      <button onclick="clearAllData()" style="width:100%;padding:14px;border:1px solid var(--danger);border-radius:12px;background:rgba(247,106,106,0.08);color:var(--danger);font-family:'Syne',sans-serif;font-size:14px;font-weight:600;cursor:pointer;">
+        Tüm Verileri Temizle
+      </button>
+    </div>
+  </div>
+
+</div><!-- end app -->
+
+<!-- BOTTOM NAV -->
+<nav>
+  <button class="nav-btn active" onclick="switchTab('today');setNavActive(this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+    </svg>
+    Bugün
+  </button>
+  <button class="nav-btn" onclick="switchTab('history');setNavActive(this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+    </svg>
+    Geçmiş
+  </button>
+  <button class="nav-btn" onclick="switchTab('settings');setNavActive(this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+    </svg>
+    Ayarlar
+  </button>
+</nav>
+
+<!-- GOAL MODAL -->
+<div class="modal-overlay" id="goalModal">
+  <div class="modal">
+    <h3>Günlük Hedef Belirle</h3>
+    <div class="modal-options">
+      <button class="modal-opt" onclick="setGoal(60)">1 saat</button>
+      <button class="modal-opt" onclick="setGoal(90)">1.5 saat</button>
+      <button class="modal-opt" onclick="setGoal(120)">2 saat</button>
+      <button class="modal-opt" onclick="setGoal(180)">3 saat</button>
+      <button class="modal-opt" onclick="setGoal(240)">4 saat</button>
+      <button class="modal-opt" onclick="setGoal(300)">5 saat</button>
+    </div>
+    <button class="modal-close" onclick="closeGoalModal()">Kapat</button>
+  </div>
+</div>
+
+<script>
+// ======== STATE ========
+let activeStart = null;
+let tickInterval = null;
+let clockInterval = null;
+
+// Persist activeStart across tab switches / screen off
+function loadActiveStart() {
+  const v = localStorage.getItem('ptActiveStart');
+  return v ? parseInt(v) : null;
+}
+function saveActiveStart(ts) {
+  if (ts) localStorage.setItem('ptActiveStart', ts);
+  else localStorage.removeItem('ptActiveStart');
+}
+
+const TODAY = () => new Date().toISOString().slice(0,10);
+
+function loadData() {
+  try { return JSON.parse(localStorage.getItem('phoneTracker') || '{}'); } catch { return {}; }
+}
+
+function saveData(d) {
+  localStorage.setItem('phoneTracker', JSON.stringify(d));
+}
+
+function loadSettings() {
+  try { return JSON.parse(localStorage.getItem('ptSettings') || '{}'); }
+  catch { return {}; }
+}
+
+function saveSettings() {
+  const s = {
+    goalMins: parseInt(document.getElementById('goalMins').textContent) || 120,
+    warn75:   document.getElementById('warn75').checked,
+    warn100:  document.getElementById('warn100').checked
+  };
+  localStorage.setItem('ptSettings', JSON.stringify(s));
+  updateGoalDisplay();
+}
+
+// ======== INIT ========
+function init() {
+  const s = loadSettings();
+  const goal = s.goalMins || 120;
+  document.getElementById('goalMins').textContent = goal;
+  document.getElementById('warn75').checked  = s.warn75  !== false;
+  document.getElementById('warn100').checked = s.warn100 !== false;
+  updateSettingGoalDisplay(goal);
+
+  // Restore active session if app was closed mid-session
+  activeStart = loadActiveStart();
+  if (activeStart) {
+    document.getElementById('mainBtn').textContent = '✋ Bıraktım';
+    document.getElementById('mainBtn').className = 'main-btn stop';
+    document.getElementById('statusDot').className = 'dot active';
+    document.getElementById('statusText').className = 'session-text active';
+    document.getElementById('statusText').textContent = 'Oturum aktif';
+    document.getElementById('currentDisplay').style.color = 'var(--accent3)';
+  }
+
+  updateClock();
+  clockInterval = setInterval(updateClock, 1000);
+  render();
+  tickInterval = setInterval(tick, 1000);
+}
+
+function updateClock() {
+  const now = new Date();
+  const t = now.toLocaleTimeString('tr-TR', {hour:'2-digit',minute:'2-digit'});
+  const d = now.toLocaleDateString('tr-TR');
+  document.getElementById('clockBadge').innerHTML = t + '<br>' + d;
+
+  const days = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+  const months = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  document.getElementById('headerDate').textContent = days[now.getDay()] + ', ' + now.getDate() + ' ' + months[now.getMonth()];
+}
+
+// ======== SESSION CONTROL ========
+function toggleSession() {
+  if (!activeStart) {
+    activeStart = Date.now();
+    saveActiveStart(activeStart);
+    document.getElementById('mainBtn').textContent = '✋ Bıraktım';
+    document.getElementById('mainBtn').className = 'main-btn stop';
+    document.getElementById('statusDot').className = 'dot active';
+    document.getElementById('statusText').className = 'session-text active';
+    document.getElementById('statusText').textContent = 'Oturum aktif';
+    document.getElementById('currentDisplay').style.color = 'var(--accent3)';
+  } else {
+    const end = Date.now();
+    const dur = Math.round((end - activeStart) / 1000);
+    if (dur < 5) { activeStart = null; saveActiveStart(null); resetBtn(); return; }
+
+    const data = loadData();
+    const today = TODAY();
+    if (!data[today]) data[today] = [];
+    data[today].push({
+      start: activeStart,
+      end: end,
+      dur: dur
+    });
+    saveData(data);
+    activeStart = null;
+    saveActiveStart(null);
+    resetBtn();
+    render();
+  }
+}
+
+function resetBtn() {
+  document.getElementById('mainBtn').textContent = '📱 Kullanmaya Başladım';
+  document.getElementById('mainBtn').className = 'main-btn start';
+  document.getElementById('statusDot').className = 'dot';
+  document.getElementById('statusText').className = 'session-text';
+  document.getElementById('statusText').textContent = 'Aktif oturum yok';
+  document.getElementById('currentDisplay').textContent = '--:--';
+  document.getElementById('currentDisplay').style.color = 'var(--muted)';
+}
+
+function tick() {
+  if (!activeStart) return;
+  const elapsed = Math.floor((Date.now() - activeStart) / 1000);
+  document.getElementById('currentDisplay').textContent = fmtSec(elapsed);
+  render(true); // live update
+}
+
+// ======== RENDER ========
+function render(live = false) {
+  const data  = loadData();
+  const today = TODAY();
+  const sessions = data[today] || [];
+  const s = loadSettings();
+  const goalSecs = (s.goalMins || 120) * 60;
+
+  // Total secs today (committed sessions + live)
+  let totalSecs = sessions.reduce((a, b) => a + b.dur, 0);
+  if (live && activeStart) totalSecs += Math.floor((Date.now() - activeStart) / 1000);
+
+  // Display
+  const totalMins = Math.floor(totalSecs / 60);
+  document.getElementById('totalDisplay').textContent = fmtSec(totalSecs);
+  document.getElementById('sessionCount').textContent = sessions.length + (activeStart ? 1 : 0);
+
+  // Longest
+  const longest = sessions.reduce((a,b) => Math.max(a, b.dur), 0);
+  document.getElementById('longestSession').textContent = Math.floor(longest / 60);
+
+  // Color
+  const td = document.getElementById('totalDisplay');
+  const pct = totalSecs / goalSecs;
+  if (pct >= 1)       td.className = 'timer-display danger';
+  else if (pct >= 0.75) td.className = 'timer-display warn';
+  else                td.className = 'timer-display' + (activeStart ? ' active' : '');
+
+  // Progress
+  const pctClamped = Math.min(pct * 100, 100);
+  const fill = document.getElementById('progressFill');
+  fill.style.width = pctClamped + '%';
+  fill.className = 'progress-fill' + (pct >= 1 ? ' danger' : pct >= 0.75 ? ' warn' : '');
+  document.getElementById('progressText').innerHTML = totalMins + ' dk / <span id="goalMins">' + (s.goalMins || 120) + '</span> dk';
+  document.getElementById('progressPct').textContent = Math.round(pctClamped) + '%';
+
+  // Alert
+  const banner = document.getElementById('alertBanner');
+  if (pct >= 1 && s.warn100 !== false) {
+    banner.className = 'alert-banner show danger';
+    document.getElementById('alertText').textContent = 'Günlük hedefi aştın! 🚫';
+    document.getElementById('alertIcon').textContent = '🚫';
+  } else if (pct >= 0.75 && s.warn75 !== false) {
+    banner.className = 'alert-banner show warn';
+    document.getElementById('alertText').textContent = 'Hedefe %75 ulaştın, dikkat!';
+    document.getElementById('alertIcon').textContent = '⚠️';
+  } else {
+    banner.className = 'alert-banner';
+  }
+
+  // Sessions list
+  if (!live) renderSessionsList(sessions, today);
+
+  // Hourly chart
+  renderHourlyChart(sessions, data, today);
+
+  // History
+  if (!live) renderHistory(data);
+}
+
+function renderSessionsList(sessions, today) {
+  const el = document.getElementById('sessionsList');
+  if (!sessions.length) {
+    el.innerHTML = '<div class="empty-state"><div class="big">📵</div>Henüz oturum yok</div>';
+    return;
+  }
+
+  el.innerHTML = [...sessions].reverse().map((s, ri) => {
+    const i = sessions.length - 1 - ri;
+    const start = new Date(s.start);
+    const end   = new Date(s.end);
+    const ts = start.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}) + ' – ' + end.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+    const dur = fmtDur(s.dur);
+    return `<div class="session-item">
+      <div>
+        <div class="session-time">${ts}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div class="session-dur">${dur}</div>
+        <button class="session-del" onclick="deleteSession('${today}',${i})">×</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderHourlyChart(sessions, allData, today) {
+  const chart = document.getElementById('hourlyChart');
+  const tooltip = document.getElementById('chartTooltip');
+
+  // Build hourly map
+  const hourMap = new Array(24).fill(0);
+  sessions.forEach(s => {
+    const start = new Date(s.start);
+    const end   = new Date(s.end || s.start + s.dur * 1000);
+    let cur = new Date(start);
+    while (cur < end) {
+      const h = cur.getHours();
+      const nextHour = new Date(cur);
+      nextHour.setHours(h + 1, 0, 0, 0);
+      const segEnd = nextHour < end ? nextHour : end;
+      hourMap[h] += (segEnd - cur) / 60000; // minutes
+      cur = segEnd;
+    }
+  });
+
+  const maxMins = Math.max(...hourMap, 1);
+  const now = new Date().getHours();
+
+  // Only show hours 6-23 for cleaner view
+  const visHours = Array.from({length: 18}, (_, i) => i + 6);
+
+  const bars = visHours.map(h => {
+    const mins = hourMap[h];
+    const heightPct = (mins / maxMins) * 100;
+    const hasData = mins > 0.5;
+    const isCurrent = h === now;
+    return `<div class="hour-bar-wrap" 
+      onmouseenter="showTooltip(event,${h},${mins})"
+      onmouseleave="hideTooltip()"
+      ontouchstart="showTooltip(event,${h},${mins})"
+      ontouchend="hideTooltip()">
+      <div class="hour-bar ${hasData ? 'has-data' : ''}" 
+           style="height:${Math.max(heightPct, 3)}%;${isCurrent ? 'border:1px solid var(--accent);' : ''}"></div>
+      <span class="hour-label">${h}:00</span>
+    </div>`;
+  });
+
+  chart.innerHTML = '<div class="tooltip" id="chartTooltip"></div>' + bars.join('');
+}
+
+function showTooltip(e, h, mins) {
+  const el = document.getElementById('chartTooltip');
+  if (mins < 0.5) { el.style.display='none'; return; }
+  el.textContent = `${h}:00 — ${Math.round(mins)} dk`;
+  const target = e.currentTarget;
+  const rect = target.getBoundingClientRect();
+  const chartRect = document.getElementById('hourlyChart').getBoundingClientRect();
+  el.style.display = 'block';
+  el.style.left = (rect.left - chartRect.left + rect.width/2) + 'px';
+}
+
+function hideTooltip() {
+  const el = document.getElementById('chartTooltip');
+  if (el) el.style.display = 'none';
+}
+
+function renderHistory(data) {
+  const el = document.getElementById('historyList');
+  const today = TODAY();
+  const days = Object.keys(data).filter(d => d !== today).sort().reverse();
+
+  if (!days.length) {
+    el.innerHTML = '<div class="empty-state"><div class="big">📅</div>Henüz geçmiş veri yok</div>';
+    return;
+  }
+
+  el.innerHTML = days.map(day => {
+    const sessions = data[day] || [];
+    const total = sessions.reduce((a, b) => a + b.dur, 0);
+    const dateObj = new Date(day);
+    const dayStr = dateObj.toLocaleDateString('tr-TR', {weekday:'short', day:'numeric', month:'short'});
+
+    const sessionRows = sessions.map(s => {
+      const st = new Date(s.start).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+      const en = new Date(s.end).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+      return `<div class="session-item" style="padding:8px 0;">
+        <div class="session-time">${st} – ${en}</div>
+        <div class="session-dur">${fmtDur(s.dur)}</div>
+      </div>`;
+    }).join('');
+
+    return `<div class="history-day">
+      <div class="history-day-header" onclick="toggleHistory(this)">
+        <span>${dayStr}</span>
+        <span class="hday-total">${fmtSec(total)}</span>
+      </div>
+      <div class="history-sessions">${sessionRows || '<div style="padding:8px 0;color:var(--muted);font-size:12px;">Oturum yok</div>'}</div>
+    </div>`;
+  }).join('');
+}
+
+function toggleHistory(el) {
+  const body = el.nextElementSibling;
+  body.classList.toggle('open');
+}
+
+// ======== GOAL ========
+function openGoalModal() {
+  document.getElementById('goalModal').classList.add('show');
+}
+
+function closeGoalModal() {
+  document.getElementById('goalModal').classList.remove('show');
+}
+
+function setGoal(mins) {
+  const s = loadSettings();
+  s.goalMins = mins;
+  localStorage.setItem('ptSettings', JSON.stringify(s));
+  document.getElementById('goalMins').textContent = mins;
+  updateSettingGoalDisplay(mins);
+  closeGoalModal();
+  render();
+}
+
+function updateSettingGoalDisplay(mins) {
+  const h = Math.floor(mins/60);
+  const m = mins % 60;
+  let str = '';
+  if (h) str += h + ' saat';
+  if (m) str += (h ? ' ' : '') + m + ' dk';
+  const el = document.getElementById('settingGoalDisplay');
+  if (el) el.textContent = str;
+}
+
+function updateGoalDisplay() {
+  const s = loadSettings();
+  updateSettingGoalDisplay(s.goalMins || 120);
+}
+
+// ======== DELETE ========
+function deleteSession(day, idx) {
+  if (!confirm('Bu oturumu sil?')) return;
+  const data = loadData();
+  if (data[day]) {
+    data[day].splice(idx, 1);
+    if (!data[day].length) delete data[day];
+    saveData(data);
+    render();
+  }
+}
+
+function clearAllData() {
+  if (!confirm('Tüm veriler silinecek. Emin misin?')) return;
+  localStorage.removeItem('phoneTracker');
+  render();
+}
+
+// ======== UTILS ========
+function fmtSec(secs) {
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  if (h > 0) return pad(h) + ':' + pad(m) + ':' + pad(s);
+  return pad(m) + ':' + pad(s);
+}
+
+function fmtDur(secs) {
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  if (h > 0) return h + 's ' + m + 'dk';
+  if (m > 0) return m + ' dk ' + s + 'sn';
+  return s + ' sn';
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+// ======== TABS ========
+function switchTab(name) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  const tabs = document.querySelectorAll('.tab');
+  const tabMap = {today:0, history:1, settings:2};
+  tabs[tabMap[name]].classList.add('active');
+  if (name === 'history') renderHistory(loadData());
+}
+
+function setNavActive(btn) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ======== START ========
+init();
+</script>
+</body>
+</html>
